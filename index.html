@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HelpAge Canada – Funding Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fff;--bg2:#f5f5f3;--bg3:#efefec;
+  --text:#1a1a18;--text2:#5f5e5a;--text3:#88877f;
+  --border:rgba(0,0,0,0.12);--border2:rgba(0,0,0,0.22);
+  --radius:8px;--radius-lg:12px;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#1e1e1c;--bg2:#2a2a27;--bg3:#333330;
+  --text:#e8e8e2;--text2:#b4b2a9;--text3:#88877f;
+  --border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.2)}
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg3);color:var(--text);min-height:100vh}
+.page{max-width:1200px;margin:0 auto;padding:24px 20px}
+
+/* Setup banner */
+#setup-banner{background:#faeeda;border:1px solid #854f0b;border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:24px}
+#setup-banner h3{font-size:14px;font-weight:500;color:#854f0b;margin-bottom:8px}
+#setup-banner ol{font-size:13px;color:var(--text2);padding-left:18px;line-height:1.9}
+#setup-banner code{background:var(--bg3);padding:1px 6px;border-radius:4px;font-family:monospace;font-size:12px;color:var(--text)}
+.url-row{display:flex;gap:8px;margin-top:12px}
+.url-row input{flex:1;font-size:13px;padding:7px 10px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg);color:var(--text)}
+.url-row button{font-size:13px;padding:7px 16px;border-radius:var(--radius);border:1px solid var(--border2);background:#faeeda;color:#854f0b;cursor:pointer;font-weight:500;white-space:nowrap}
+.url-row button:hover{background:#854f0b;color:#fff}
+#connect-status{font-size:12px;margin-top:8px;color:var(--text3)}
+
+/* Header */
+.header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.header-left .eyebrow{font-size:12px;color:var(--text3);margin-bottom:2px}
+.header-left h1{font-size:22px;font-weight:500;color:var(--text)}
+.header-right{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.header-right select,.search-box{font-size:13px;padding:6px 10px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg);color:var(--text);cursor:pointer}
+.refresh-btn{font-size:13px;padding:6px 12px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg);color:var(--text2);cursor:pointer}
+.refresh-btn:hover{background:var(--bg2)}
+
+/* Tabs */
+.tab-bar{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--border)}
+.tab{font-size:13px;padding:8px 16px;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:var(--radius) var(--radius) 0 0}
+.tab:hover{color:var(--text);background:var(--bg2)}
+.tab.active{color:#185fa5;border-bottom-color:#185fa5;font-weight:500;background:var(--bg)}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:20px}
+.metric{background:var(--bg2);border-radius:var(--radius);padding:14px 16px}
+.metric .lbl{font-size:12px;color:var(--text3);margin-bottom:4px}
+.metric .num{font-size:22px;font-weight:500}
+.metric .sub{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* Cards */
+.card{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.card-title{font-size:12px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:14px}
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.charts-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px}
+.chart-wrap{position:relative;width:100%}
+
+/* Funnel */
+.funnel{display:flex;flex-direction:column;gap:5px}
+.funnel-stage{border-radius:6px;padding:8px 14px;display:flex;align-items:center;justify-content:space-between}
+.funnel-label{font-size:13px;font-weight:500}
+.funnel-values{display:flex;gap:14px;align-items:center;flex-shrink:0}
+.funnel-ask{font-size:13px;font-weight:500}
+.funnel-count{font-size:11px;opacity:0.75}
+
+/* Deadline / report alerts */
+.alert-list{display:flex;flex-direction:column;gap:5px;max-height:300px;overflow-y:auto}
+.alert-item{border-radius:var(--radius);padding:9px 12px;border-left:3px solid transparent}
+.alert-overdue{background:#fce4d6;border-color:#c55a11}
+.alert-due{background:#fff2cc;border-color:#7d5b00}
+.alert-upcoming{background:#ddeaf6;border-color:#185fa5}
+.alert-submitted{background:#e2efda;border-color:#1d6f42}
+.alert-title{font-size:13px;font-weight:500;color:var(--text)}
+.alert-meta{font-size:11px;color:var(--text2);margin-top:2px}
+.alert-source{font-size:10px;font-weight:500;padding:1px 6px;border-radius:4px;margin-left:4px}
+.src-reporting{background:#ddeaf6;color:#185fa5}
+.src-pipeline{background:#e8e8e8;color:#595959}
+
+/* Table */
+.table-card{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:20px}
+.table-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;flex-wrap:wrap;gap:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--bg2);padding:8px 12px;text-align:left;font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:0.04em;border-bottom:0.5px solid var(--border);white-space:nowrap}
+tbody tr{border-bottom:0.5px solid var(--border);cursor:pointer}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--bg2)}
+tbody td{padding:9px 12px;vertical-align:middle;color:var(--text);line-height:1.4}
+
+/* Profile drawer */
+#profile-drawer{display:none;position:fixed;top:0;right:0;width:380px;height:100vh;background:var(--bg);border-left:1px solid var(--border2);z-index:100;overflow-y:auto;padding:24px;box-shadow:-4px 0 20px rgba(0,0,0,0.12)}
+#profile-drawer.open{display:block}
+.drawer-close{float:right;cursor:pointer;font-size:18px;color:var(--text3);background:none;border:none;padding:0}
+.drawer-close:hover{color:var(--text)}
+.profile-field{margin-bottom:14px}
+.profile-label{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:3px}
+.profile-value{font-size:13px;color:var(--text);line-height:1.5}
+
+/* Badges */
+.badge{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.s-prospect{background:#e8e8e8;color:#595959}
+.s-cultivation{background:#ddeaf6;color:#185fa5}
+.s-application{background:#fff2cc;color:#7d5b00}
+.s-submitted{background:#ead6f5;color:#7030a0}
+.s-active{background:#e2efda;color:#1d6f42}
+.s-renewal{background:#fce4d6;color:#c55a11}
+.s-closed{background:#f2f2f2;color:#595959}
+.r-upcoming{background:#ddeaf6;color:#185fa5}
+.r-due{background:#fff2cc;color:#7d5b00}
+.r-submitted{background:#e2efda;color:#1d6f42}
+.r-overdue{background:#fce4d6;color:#c55a11}
+.r-waived{background:#f2f2f2;color:#595959}
+.t-govt{background:#e6f1fb;color:#185fa5}
+.t-foundation{background:#ead6f5;color:#7030a0}
+.t-corporate{background:#fce4d6;color:#c55a11}
+.t-individual{background:#fff2cc;color:#7d5b00}
+.t-earned{background:#e2efda;color:#1d6f42}
+.t-research{background:#f4cccc;color:#660000}
+.t-other{background:#e8e8e8;color:#595959}
+
+.state-msg{text-align:center;padding:48px;color:var(--text3);font-size:14px}
+.spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:#378ADD;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tab-section{display:none}.tab-section.active{display:block}
+@media(max-width:900px){.charts-row,.charts-row-3{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}#profile-drawer{width:100%}}
+</style>
+</head>
+<body>
+
+<!-- Funder profile drawer -->
+<div id="profile-drawer">
+  <button class="drawer-close" onclick="closeDrawer()">✕</button>
+  <div id="drawer-content"></div>
+</div>
+
+<div class="page">
+
+<div id="setup-banner">
+  <h3>⚙ Connect your Google Sheet — one-time setup</h3>
+  <ol>
+    <li>Set up your Google Sheet with three tabs named exactly: <code>Funding Pipeline</code>, <code>Reporting Tracker</code>, <code>Funder Profiles</code></li>
+    <li>Import each CSV into the matching tab</li>
+    <li>Click <strong>Share</strong> → <em>Anyone with the link</em> → <strong>Viewer</strong> → copy the link</li>
+    <li>Paste it below and click <strong>Connect</strong></li>
+  </ol>
+  <div class="url-row">
+    <input type="text" id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit?usp=sharing"/>
+    <button onclick="connectSheet()">Connect Sheet</button>
+  </div>
+  <div id="connect-status"></div>
+</div>
+
+<div class="header">
+  <div class="header-left">
+    <div class="eyebrow">HelpAge Canada</div>
+    <h1>Funding Dashboard</h1>
+  </div>
+  <div class="header-right">
+    <select id="typeFilter" onchange="renderAll()"><option value="">All funding types</option></select>
+    <select id="stageFilter" onchange="renderAll()"><option value="">All stages</option></select>
+    <select id="staffFilter" onchange="renderAll()"><option value="">All staff</option></select>
+    <input type="text" class="search-box" id="searchBox" placeholder="Search funders…" oninput="renderAll()"/>
+    <button class="refresh-btn" onclick="loadAllData()">↻ Refresh</button>
+  </div>
+</div>
+
+<!-- Tab bar -->
+<div class="tab-bar">
+  <div class="tab active" onclick="switchTab('pipeline')">Pipeline</div>
+  <div class="tab" onclick="switchTab('reporting')">Reporting Tracker</div>
+  <div class="tab" onclick="switchTab('profiles')">Funder Profiles</div>
+</div>
+
+<!-- ── PIPELINE TAB ─────────────────────────────────────────────── -->
+<div id="tab-pipeline" class="tab-section active">
+  <div class="metrics" id="metrics"></div>
+
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">Pipeline funnel — ask value by stage</div>
+      <div class="funnel" id="funnelWrap"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">All upcoming deadlines</div>
+      <div class="alert-list" id="alertList"></div>
+    </div>
+  </div>
+
+  <div class="charts-row-3">
+    <div class="card">
+      <div class="card-title">Ask vs awarded by type</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="typeChart" role="img" aria-label="Bar chart of ask vs awarded by funding type">Ask vs awarded by funding type.</canvas>
+      </div>
+      <div id="typeChartLegend" style="display:flex;gap:12px;margin-top:8px;font-size:11px;color:var(--text2)"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Pipeline by strategic priority</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="priorityChart" role="img" aria-label="Horizontal bar chart by priority">Pipeline by strategic priority.</canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Workload by lead staff</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="staffChart" role="img" aria-label="Bar chart of workload by staff">Workload by lead staff.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-header">
+      <span class="card-title" style="margin:0">Full pipeline</span>
+      <span id="pipelineCount" style="font-size:12px;color:var(--text3)"></span>
+    </div>
+    <div id="pipelineTable"><div class="state-msg"><div class="spinner"></div>Loading…</div></div>
+  </div>
+</div>
+
+<!-- ── REPORTING TAB ─────────────────────────────────────────────── -->
+<div id="tab-reporting" class="tab-section">
+  <div class="metrics" id="repMetrics"></div>
+
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">Reports by status</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="repStatusChart" role="img" aria-label="Doughnut chart of report status">Report status breakdown.</canvas>
+      </div>
+      <div id="repStatusLegend" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px;color:var(--text2)"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Upcoming & overdue reports</div>
+      <div class="alert-list" id="repAlertList"></div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-header">
+      <span class="card-title" style="margin:0">All reports</span>
+      <span id="repCount" style="font-size:12px;color:var(--text3)"></span>
+    </div>
+    <div id="reportingTable"><div class="state-msg"><div class="spinner"></div>Loading…</div></div>
+  </div>
+</div>
+
+<!-- ── PROFILES TAB ─────────────────────────────────────────────── -->
+<div id="tab-profiles" class="tab-section">
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">Funders by type</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="profileTypeChart" role="img" aria-label="Doughnut chart of funders by type">Funders by type.</canvas>
+      </div>
+      <div id="profileTypeLegend" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px;color:var(--text2)"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Funders by relationship owner</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="profileOwnerChart" role="img" aria-label="Bar chart of funders by relationship owner">Funders by relationship owner.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-header">
+      <span class="card-title" style="margin:0">All funder profiles</span>
+      <span id="profileCount" style="font-size:12px;color:var(--text3)"></span>
+    </div>
+    <div id="profilesTable"><div class="state-msg"><div class="spinner"></div>Loading…</div></div>
+  </div>
+</div>
+
+<div style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">
+  Click a pipeline row to view funder profile &nbsp;·&nbsp; Data from Google Sheets &nbsp;·&nbsp; <span id="lastRefresh"></span>
+</div>
+</div>
+
+<script>
+const TODAY = new Date('2026-04-14');
+
+const STAGES = ["1. Prospect","2. Cultivation","3. Application/Proposal",
+                "4. Submitted","5. Active/Awarded","6. Renewal/Reporting","7. Closed/Declined"];
+const STAGE_COLORS = {
+  "1. Prospect":             {bg:"#e8e8e8",fg:"#595959",cls:"s-prospect"},
+  "2. Cultivation":          {bg:"#ddeaf6",fg:"#185fa5",cls:"s-cultivation"},
+  "3. Application/Proposal": {bg:"#fff2cc",fg:"#7d5b00",cls:"s-application"},
+  "4. Submitted":            {bg:"#ead6f5",fg:"#7030a0",cls:"s-submitted"},
+  "5. Active/Awarded":       {bg:"#e2efda",fg:"#1d6f42",cls:"s-active"},
+  "6. Renewal/Reporting":    {bg:"#fce4d6",fg:"#c55a11",cls:"s-renewal"},
+  "7. Closed/Declined":      {bg:"#f2f2f2",fg:"#595959",cls:"s-closed"},
+};
+const REP_STATUS_CLASS = {
+  "Upcoming":"r-upcoming","Due":"r-due","Submitted":"r-submitted",
+  "Overdue":"r-overdue","Waived":"r-waived"
+};
+const TYPE_CLASS = (t) => {
+  if(!t) return 't-other';
+  if(t.includes('Government')) return 't-govt';
+  if(t.includes('Foundation')) return 't-foundation';
+  if(t.includes('Corporate'))  return 't-corporate';
+  if(t.includes('Individual')) return 't-individual';
+  if(t.includes('Earned'))     return 't-earned';
+  if(t.includes('Research'))   return 't-research';
+  return 't-other';
+};
+
+let pipeline=[], reporting=[], profiles=[];
+let typeChartInst=null, priorityChartInst=null, staffChartInst=null;
+let repStatusChartInst=null, profileTypeChartInst=null, profileOwnerChartInst=null;
+let currentTab = 'pipeline';
+
+function fmt(n){if(!n&&n!==0)return'—';return'$'+Math.round(n).toLocaleString();}
+function fmtS(n){if(!n&&n!==0)return'—';if(n>=1000000)return'$'+(n/1000000).toFixed(1)+'M';if(n>=1000)return'$'+(n/1000).toFixed(0)+'K';return'$'+Math.round(n).toLocaleString();}
+function parseAmt(v){if(!v)return 0;const n=parseFloat(String(v).replace(/[$,]/g,''));return isNaN(n)?0:n;}
+function parseDate(v){if(!v)return null;const s=String(v).trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return new Date(s.slice(0,10));return null;}
+function daysUntil(d){if(!d)return null;return Math.round((d-TODAY)/(1000*60*60*24));}
+
+function extractSheetId(url){const m=url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);return m?m[1]:null;}
+
+function connectSheet(){
+  const url=document.getElementById('sheetUrl').value.trim();
+  const id=extractSheetId(url);
+  const st=document.getElementById('connect-status');
+  if(!id){st.textContent='Could not find a Sheet ID in that URL.';st.style.color='#a32d2d';return;}
+  localStorage.setItem('hac_fund3_sheet_id',id);
+  st.textContent='Sheet ID saved. Loading all three tabs…';st.style.color='#0f6e56';
+  loadAllData();
+}
+function getSheetId(){return localStorage.getItem('hac_fund3_sheet_id');}
+
+async function fetchTab(id, tabName){
+  const encoded = encodeURIComponent(tabName);
+  const url=`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:json&sheet=${encoded}`;
+  const res=await fetch(url);
+  const text=await res.text();
+  return JSON.parse(text.replace(/^[^{]*/,'').replace(/[^}]*$/,''));
+}
+
+async function loadAllData(){
+  const id=getSheetId();
+  if(!id){loadFallback();return;}
+  document.getElementById('pipelineTable').innerHTML='<div class="state-msg"><div class="spinner"></div>Loading pipeline…</div>';
+  document.getElementById('reportingTable').innerHTML='<div class="state-msg"><div class="spinner"></div>Loading reporting…</div>';
+  document.getElementById('profilesTable').innerHTML='<div class="state-msg"><div class="spinner"></div>Loading profiles…</div>';
+  try{
+    const [p,r,f] = await Promise.all([
+      fetchTab(id,'Funding Pipeline'),
+      fetchTab(id,'Reporting Tracker'),
+      fetchTab(id,'Funder Profiles'),
+    ]);
+
+    pipeline = p.table.rows.slice(1).map(r=>({
+      id:       r.c[0]?.v||'',
+      funder:   r.c[1]?.v||'',
+      type:     r.c[2]?.v||'',
+      priority: r.c[3]?.v||'',
+      stage:    r.c[4]?.v||'',
+      ask:      parseAmt(r.c[5]?.v),
+      prob:     parseAmt(r.c[6]?.v),
+      weighted: parseAmt(r.c[7]?.v),
+      deadline: parseDate(r.c[8]?.v),
+      restricted: r.c[9]?.v||'',
+      notes:    r.c[10]?.v||'',
+    })).filter(x=>x.funder);
+
+    reporting = r.table.rows.slice(1).map(r=>({
+      id:        r.c[0]?.v||'',
+      funder:    r.c[1]?.v||'',
+      project:   r.c[2]?.v||'',
+      type:      r.c[3]?.v||'',
+      dueDate:   parseDate(r.c[4]?.v),
+      status:    r.c[5]?.v||'',
+      lead:      r.c[6]?.v||'',
+      notes:     r.c[7]?.v||'',
+    })).filter(x=>x.funder);
+
+    profiles = f.table.rows.slice(1).map(r=>({
+      id:      r.c[0]?.v||'',
+      funder:  r.c[1]?.v||'',
+      type:    r.c[2]?.v||'',
+      contact: r.c[3]?.v||'',
+      email:   r.c[4]?.v||'',
+      size:    r.c[5]?.v||'',
+      cycle:   r.c[6]?.v||'',
+      owner:   r.c[7]?.v||'',
+      notes:   r.c[8]?.v||'',
+    })).filter(x=>x.funder);
+
+    document.getElementById('lastRefresh').textContent='Last refreshed: '+new Date().toLocaleTimeString();
+    document.getElementById('setup-banner').style.display='none';
+    populateFilters();
+    renderAll();
+  }catch(e){
+    const msg=`<div class="state-msg">Could not load sheet. Make sure tab names are exactly <strong>Funding Pipeline</strong>, <strong>Reporting Tracker</strong>, <strong>Funder Profiles</strong> and the sheet is shared as Anyone with the link – Viewer.<br><small style="color:#a32d2d">${e.message}</small></div>`;
+    document.getElementById('pipelineTable').innerHTML=msg;
+    document.getElementById('reportingTable').innerHTML=msg;
+    document.getElementById('profilesTable').innerHTML=msg;
+  }
+}
+
+function loadFallback(){
+  pipeline=PIPELINE_DATA; reporting=REPORTING_DATA; profiles=PROFILES_DATA;
+  populateFilters(); renderAll();
+}
+
+function populateFilters(){
+  const types  = [...new Set(pipeline.map(r=>r.type).filter(Boolean))].sort();
+  const stages = STAGES.filter(s=>pipeline.some(r=>r.stage===s));
+  const staff  = [...new Set(pipeline.map(r=>r.notes).filter(Boolean))];
+  // derive staff from notes or use profiles owners
+  const owners = [...new Set(profiles.map(r=>r.owner).filter(Boolean))].sort();
+  const fill=(id,opts)=>{
+    const sel=document.getElementById(id);
+    const first=sel.options[0].outerHTML;
+    sel.innerHTML=first+opts.map(o=>`<option value="${o}">${o}</option>`).join('');
+  };
+  fill('typeFilter',types);
+  fill('stageFilter',stages);
+  fill('staffFilter',owners);
+}
+
+function getFilteredPipeline(){
+  const tf=document.getElementById('typeFilter').value;
+  const sf=document.getElementById('stageFilter').value;
+  const stf=document.getElementById('staffFilter').value;
+  const q=document.getElementById('searchBox').value.toLowerCase();
+  return pipeline.filter(r=>{
+    if(tf && r.type!==tf) return false;
+    if(sf && r.stage!==sf) return false;
+    if(q && !r.funder.toLowerCase().includes(q) && !r.notes.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function switchTab(name){
+  currentTab=name;
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const names=['pipeline','reporting','profiles'];
+    t.classList.toggle('active', names[i]===name);
+  });
+  document.querySelectorAll('.tab-section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+}
+
+function renderAll(){
+  const data=getFilteredPipeline();
+  renderMetrics(data);
+  renderFunnel(data);
+  renderAlerts(data);
+  renderTypeChart(data);
+  renderPriorityChart(data);
+  renderStaffChart(data);
+  renderPipelineTable(data);
+  renderRepMetrics();
+  renderRepAlerts();
+  renderRepStatusChart();
+  renderReportingTable();
+  renderProfileCharts();
+  renderProfilesTable();
+}
+
+// ── PIPELINE ──────────────────────────────────────────────────────────────
+function renderMetrics(data){
+  const active=data.filter(r=>r.stage&&!r.stage.startsWith('7'));
+  const totalAsk=active.reduce((s,r)=>s+r.ask,0);
+  const totalWeighted=active.reduce((s,r)=>s+(r.ask*(r.prob||0)),0);
+  const awarded=data.filter(r=>r.stage==='5. Active/Awarded').reduce((s,r)=>s+r.ask,0);
+  const countActive=data.filter(r=>r.stage==='5. Active/Awarded').length;
+  const countPipeline=active.length;
+  document.getElementById('metrics').innerHTML=`
+    <div class="metric"><div class="lbl">Total pipeline (ask)</div><div class="num">${fmtS(totalAsk)}</div><div class="sub">Excl. closed/declined</div></div>
+    <div class="metric"><div class="lbl">Weighted pipeline</div><div class="num" style="color:#185fa5">${fmtS(totalWeighted)}</div><div class="sub">Ask × probability</div></div>
+    <div class="metric"><div class="lbl">Active/awarded</div><div class="num" style="color:#1d6f42">${fmtS(awarded)}</div><div class="sub">${countActive} grants</div></div>
+    <div class="metric"><div class="lbl">Opportunities</div><div class="num">${countPipeline}</div><div class="sub">in pipeline</div></div>
+    <div class="metric"><div class="lbl">Funder profiles</div><div class="num">${profiles.length}</div><div class="sub">tracked</div></div>`;
+}
+
+function renderFunnel(data){
+  const activeFunnel=STAGES.filter(s=>!s.startsWith('7'));
+  const maxAsk=Math.max(...activeFunnel.map(s=>data.filter(r=>r.stage===s).reduce((a,r)=>a+r.ask,0)),1);
+  document.getElementById('funnelWrap').innerHTML=activeFunnel.map(stage=>{
+    const items=data.filter(r=>r.stage===stage);
+    const ask=items.reduce((a,r)=>a+r.ask,0);
+    const weighted=items.reduce((a,r)=>a+(r.ask*(r.prob||0)),0);
+    const count=items.length;
+    const sc=STAGE_COLORS[stage]||{bg:'#eee',fg:'#333'};
+    const bw=maxAsk?Math.max(Math.round(ask/maxAsk*100),count>0?18:4):4;
+    return `<div class="funnel-stage" style="background:${sc.bg};width:${bw}%">
+      <div class="funnel-label" style="color:${sc.fg}">${stage}</div>
+      <div class="funnel-values">
+        <div class="funnel-ask" style="color:${sc.fg}">${fmtS(ask)}</div>
+        <div class="funnel-count" style="color:${sc.fg}">${count} · wtd ${fmtS(weighted)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAlerts(data){
+  // Combine pipeline deadlines + reporting deadlines
+  const pipelineAlerts = data
+    .filter(r=>r.deadline && !r.stage?.startsWith('7'))
+    .map(r=>({source:'Pipeline', funder:r.funder, date:r.deadline, days:daysUntil(r.deadline), label:r.stage, lead:''}));
+  const reportingAlerts = reporting
+    .filter(r=>r.dueDate && r.status!=='Submitted' && r.status!=='Waived')
+    .map(r=>({source:'Report', funder:r.funder, date:r.dueDate, days:daysUntil(r.dueDate), label:r.type||'Report', lead:r.lead}));
+  const all = [...pipelineAlerts,...reportingAlerts]
+    .sort((a,b)=>a.days-b.days).slice(0,14);
+  if(!all.length){
+    document.getElementById('alertList').innerHTML='<div style="text-align:center;padding:24px;color:var(--text3);font-size:13px">No upcoming deadlines. Add dates in the Pipeline and Reporting Tracker sheets.</div>';
+    return;
+  }
+  document.getElementById('alertList').innerHTML=all.map(r=>{
+    const cls=r.days<0?'alert-overdue':r.days<=14?'alert-due':'alert-upcoming';
+    const dayLabel=r.days<0?`${Math.abs(r.days)}d overdue`:r.days===0?'Today':`${r.days}d`;
+    const srcCls=r.source==='Report'?'src-reporting':'src-pipeline';
+    return `<div class="alert-item ${cls}">
+      <div class="alert-title">${r.funder} <span class="alert-source ${srcCls}">${r.source}</span></div>
+      <div class="alert-meta">${dayLabel} &nbsp;·&nbsp; ${r.label} &nbsp;·&nbsp; ${r.date?r.date.toISOString().slice(0,10):''} ${r.lead?'· '+r.lead:''}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderTypeChart(data){
+  const types=[...new Set(pipeline.map(r=>r.type).filter(Boolean))];
+  const askVals=types.map(t=>data.filter(r=>r.type===t).reduce((a,r)=>a+r.ask,0));
+  const activeVals=types.map(t=>data.filter(r=>r.type===t&&r.stage==='5. Active/Awarded').reduce((a,r)=>a+r.ask,0));
+  if(typeChartInst)typeChartInst.destroy();
+  const dark=matchMedia('(prefers-color-scheme:dark)').matches;
+  const short=types.map(t=>t.replace('Government – ','Gov. ').replace('Foundation/Philanthropy','Foundation').replace('Research Grant (Tri-council)','Research').replace('Corporate Partnership','Corporate').replace('Individual Donor','Individual').replace('Earned Revenue','Earned'));
+  typeChartInst=new Chart(document.getElementById('typeChart'),{
+    type:'bar',
+    data:{labels:short,datasets:[
+      {label:'Ask',data:askVals,backgroundColor:'#4472C4',borderRadius:3},
+      {label:'Active',data:activeVals,backgroundColor:'#1D9E75',borderRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmtS(c.raw)}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:dark?'#aaa':'#666',font:{size:10},maxRotation:45}},
+              y:{grid:{color:dark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.06)'},ticks:{color:dark?'#aaa':'#666',font:{size:10},callback:v=>fmtS(v)}}}}
+  });
+  document.getElementById('typeChartLegend').innerHTML='<span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#4472C4;display:inline-block"></span>Ask</span><span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#1D9E75;display:inline-block"></span>Active</span>';
+}
+
+function renderPriorityChart(data){
+  const pris=[...new Set(pipeline.map(r=>r.priority).filter(Boolean))];
+  const vals=pris.map(p=>data.filter(r=>r.priority===p).reduce((a,r)=>a+r.ask,0));
+  const colors=['#1D9E75','#378ADD','#7030A0','#C55A11','#375623','#888780','#888780'];
+  if(priorityChartInst)priorityChartInst.destroy();
+  const dark=matchMedia('(prefers-color-scheme:dark)').matches;
+  priorityChartInst=new Chart(document.getElementById('priorityChart'),{
+    type:'bar',
+    data:{labels:pris.map(p=>p.replace('Priority 1 – ','P1: ').replace('Priority 2 – ','P2: ').replace('Priority 3 – ','P3: ').replace('Priority 4 – ','P4: ').replace('Priority 5 – ','P5: ')),
+      datasets:[{data:vals,backgroundColor:colors.slice(0,pris.length),borderRadius:3,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${fmtS(c.raw)}`}}},
+      scales:{x:{grid:{color:dark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.06)'},ticks:{color:dark?'#aaa':'#666',font:{size:10},callback:v=>fmtS(v)}},
+              y:{grid:{display:false},ticks:{color:dark?'#ccc':'#444',font:{size:11}}}}}
+  });
+}
+
+function renderStaffChart(data){
+  const owners=[...new Set(profiles.map(r=>r.owner).filter(Boolean))].sort();
+  const counts=owners.map(o=>pipeline.filter(r=>r.notes.toLowerCase().includes(o.toLowerCase())||profiles.find(p=>p.funder===r.funder&&p.owner===o)).length);
+  // simpler: count by profile owner cross-referenced
+  const ownerCounts={};
+  pipeline.forEach(r=>{
+    const prof=profiles.find(p=>p.funder===r.funder||r.funder.includes(p.funder)||p.funder.includes(r.funder.split('–')[0].trim()));
+    const owner=prof?prof.owner:'Other';
+    ownerCounts[owner]=(ownerCounts[owner]||0)+1;
+  });
+  const entries=Object.entries(ownerCounts).sort((a,b)=>b[1]-a[1]);
+  if(staffChartInst)staffChartInst.destroy();
+  const dark=matchMedia('(prefers-color-scheme:dark)').matches;
+  staffChartInst=new Chart(document.getElementById('staffChart'),{
+    type:'bar',
+    data:{labels:entries.map(e=>e[0]),datasets:[{data:entries.map(e=>e[1]),backgroundColor:'#BA7517',borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw} opportunities`}}},
+      scales:{x:{grid:{display:false},ticks:{color:dark?'#aaa':'#666',font:{size:11}}},
+              y:{grid:{color:dark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.06)'},ticks:{color:dark?'#aaa':'#666',font:{size:10},stepSize:1}}}}
+  });
+}
+
+function renderPipelineTable(data){
+  document.getElementById('pipelineCount').textContent=`${data.length} opportunities`;
+  if(!data.length){document.getElementById('pipelineTable').innerHTML='<div class="state-msg">No opportunities match the current filters.</div>';return;}
+  const rows=data.map(r=>{
+    const sc=STAGE_COLORS[r.stage]||{cls:'s-other'};
+    const tc=TYPE_CLASS(r.type);
+    const days=daysUntil(r.deadline);
+    let deadlineHtml=r.deadline?r.deadline.toISOString().slice(0,10):'—';
+    if(days!==null){
+      if(days<0) deadlineHtml+=` <span style="color:#c55a11;font-size:10px">(${Math.abs(days)}d overdue)</span>`;
+      else if(days<=30) deadlineHtml+=` <span style="color:#7d5b00;font-size:10px">(${days}d)</span>`;
+    }
+    const hasProfile=profiles.some(p=>p.funder===r.funder||r.funder.includes(p.funder)||p.funder.includes(r.funder.split('–')[0].trim()));
+    return `<tr onclick="openProfile('${r.funder.replace(/'/g,"\\'")}')">
+      <td style="font-weight:500">${r.funder}${hasProfile?` <span style="font-size:10px;color:#185fa5">▶ profile</span>`:''}</td>
+      <td><span class="badge ${tc}">${r.type||'—'}</span></td>
+      <td><span class="badge ${sc.cls}">${r.stage||'—'}</span></td>
+      <td style="text-align:right;white-space:nowrap">${fmt(r.ask)}</td>
+      <td style="text-align:center;color:var(--text2)">${r.prob?Math.round(r.prob*100)+'%':'—'}</td>
+      <td style="text-align:right;white-space:nowrap;color:#185fa5">${fmt(r.ask*(r.prob||0))}</td>
+      <td style="font-size:12px">${deadlineHtml}</td>
+      <td style="font-size:12px;color:var(--text2);max-width:180px">${r.notes||''}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('pipelineTable').innerHTML=`<table>
+    <thead><tr><th>Funder</th><th>Type</th><th>Stage</th><th style="text-align:right">Ask</th><th style="text-align:center">Prob.</th><th style="text-align:right">Weighted</th><th>Deadline</th><th>Notes</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+// ── REPORTING ──────────────────────────────────────────────────────────────
+function renderRepMetrics(){
+  const total=reporting.length;
+  const overdue=reporting.filter(r=>r.status==='Overdue'||(r.dueDate&&daysUntil(r.dueDate)<0&&r.status!=='Submitted'&&r.status!=='Waived')).length;
+  const due=reporting.filter(r=>r.status==='Due').length;
+  const upcoming=reporting.filter(r=>r.status==='Upcoming').length;
+  const submitted=reporting.filter(r=>r.status==='Submitted').length;
+  document.getElementById('repMetrics').innerHTML=`
+    <div class="metric"><div class="lbl">Total reports</div><div class="num">${total}</div></div>
+    <div class="metric"><div class="lbl">Overdue</div><div class="num" style="color:#c55a11">${overdue}</div></div>
+    <div class="metric"><div class="lbl">Due now</div><div class="num" style="color:#7d5b00">${due}</div></div>
+    <div class="metric"><div class="lbl">Upcoming</div><div class="num" style="color:#185fa5">${upcoming}</div></div>
+    <div class="metric"><div class="lbl">Submitted</div><div class="num" style="color:#1d6f42">${submitted}</div></div>`;
+}
+
+function renderRepAlerts(){
+  const items=reporting
+    .filter(r=>r.dueDate&&r.status!=='Submitted'&&r.status!=='Waived')
+    .map(r=>({...r,days:daysUntil(r.dueDate)}))
+    .sort((a,b)=>a.days-b.days).slice(0,10);
+  if(!items.length){document.getElementById('repAlertList').innerHTML='<div style="text-align:center;padding:24px;color:var(--text3);font-size:13px">No pending reports.</div>';return;}
+  document.getElementById('repAlertList').innerHTML=items.map(r=>{
+    const cls=r.days<0?'alert-overdue':r.days<=14?'alert-due':'alert-upcoming';
+    const dayLabel=r.days<0?`${Math.abs(r.days)}d overdue`:r.days===0?'Today':`${r.days}d`;
+    return `<div class="alert-item ${cls}">
+      <div class="alert-title">${r.funder} — ${r.project||r.type}</div>
+      <div class="alert-meta">${dayLabel} &nbsp;·&nbsp; ${r.type} &nbsp;·&nbsp; ${r.dueDate?r.dueDate.toISOString().slice(0,10):''} &nbsp;·&nbsp; ${r.lead||'—'}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderRepStatusChart(){
+  const statuses=['Upcoming','Due','Submitted','Overdue','Waived'];
+  const colors=['#185fa5','#7d5b00','#1d6f42','#c55a11','#888780'];
+  const counts=statuses.map(s=>reporting.filter(r=>r.status===s).length);
+  if(repStatusChartInst)repStatusChartInst.destroy();
+  repStatusChartInst=new Chart(document.getElementById('repStatusChart'),{
+    type:'doughnut',
+    data:{labels:statuses,datasets:[{data:counts,backgroundColor:colors,borderWidth:2,borderColor:'transparent'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw}`}}},cutout:'65%'}
+  });
+  document.getElementById('repStatusLegend').innerHTML=statuses.map((s,i)=>
+    `<span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:${colors[i]};display:inline-block"></span>${s}: ${counts[i]}</span>`
+  ).join('');
+}
+
+function renderReportingTable(){
+  document.getElementById('repCount').textContent=`${reporting.length} reports`;
+  if(!reporting.length){document.getElementById('reportingTable').innerHTML='<div class="state-msg">No reporting data. Add entries to the Reporting Tracker sheet.</div>';return;}
+  const rows=reporting.map(r=>{
+    const rc=REP_STATUS_CLASS[r.status]||'r-upcoming';
+    const days=daysUntil(r.dueDate);
+    let dueHtml=r.dueDate?r.dueDate.toISOString().slice(0,10):'—';
+    if(days!==null&&r.status!=='Submitted'&&r.status!=='Waived'){
+      if(days<0) dueHtml+=` <span style="color:#c55a11;font-size:10px">(${Math.abs(days)}d overdue)</span>`;
+      else if(days<=14) dueHtml+=` <span style="color:#7d5b00;font-size:10px">(${days}d)</span>`;
+    }
+    return `<tr>
+      <td style="font-weight:500">${r.funder}</td>
+      <td style="font-size:12px;color:var(--text2)">${r.project||'—'}</td>
+      <td style="font-size:12px">${r.type||'—'}</td>
+      <td style="font-size:12px">${dueHtml}</td>
+      <td><span class="badge ${rc}">${r.status||'—'}</span></td>
+      <td style="font-size:12px;color:var(--text2)">${r.lead||'—'}</td>
+      <td style="font-size:12px;color:var(--text2);max-width:200px">${r.notes||''}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('reportingTable').innerHTML=`<table>
+    <thead><tr><th>Funder</th><th>Project</th><th>Report Type</th><th>Due Date</th><th>Status</th><th>Lead</th><th>Notes</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+// ── PROFILES ──────────────────────────────────────────────────────────────
+function renderProfileCharts(){
+  const types=[...new Set(profiles.map(r=>r.type).filter(Boolean))];
+  const typeCounts=types.map(t=>profiles.filter(r=>r.type===t).length);
+  const typeColors=['#185fa5','#1d6f42','#7030a0','#c55a11','#7d5b00','#375623','#888780','#660000','#ba7517'];
+  if(profileTypeChartInst)profileTypeChartInst.destroy();
+  profileTypeChartInst=new Chart(document.getElementById('profileTypeChart'),{
+    type:'doughnut',
+    data:{labels:types,datasets:[{data:typeCounts,backgroundColor:typeColors.slice(0,types.length),borderWidth:2,borderColor:'transparent'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw}`}}},cutout:'60%'}
+  });
+  document.getElementById('profileTypeLegend').innerHTML=types.map((t,i)=>
+    `<span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:${typeColors[i]};display:inline-block"></span>${t.replace('Government – ','Gov. ')}: ${typeCounts[i]}</span>`
+  ).join('');
+
+  const owners=[...new Set(profiles.map(r=>r.owner).filter(Boolean))];
+  const ownerCounts=owners.map(o=>profiles.filter(r=>r.owner===o).length);
+  if(profileOwnerChartInst)profileOwnerChartInst.destroy();
+  const dark=matchMedia('(prefers-color-scheme:dark)').matches;
+  profileOwnerChartInst=new Chart(document.getElementById('profileOwnerChart'),{
+    type:'bar',
+    data:{labels:owners,datasets:[{data:ownerCounts,backgroundColor:'#378ADD',borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw} funders`}}},
+      scales:{x:{grid:{display:false},ticks:{color:dark?'#aaa':'#666',font:{size:11}}},
+              y:{grid:{color:dark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.06)'},ticks:{color:dark?'#aaa':'#666',font:{size:10},stepSize:1}}}}
+  });
+}
+
+function renderProfilesTable(){
+  document.getElementById('profileCount').textContent=`${profiles.length} funders`;
+  if(!profiles.length){document.getElementById('profilesTable').innerHTML='<div class="state-msg">No funder profiles. Add entries to the Funder Profiles sheet.</div>';return;}
+  const rows=profiles.map(r=>{
+    const tc=TYPE_CLASS(r.type);
+    const pipelineCount=pipeline.filter(p=>p.funder===r.funder||r.funder.includes(p.funder)||p.funder.includes(r.funder.split('–')[0].trim())).length;
+    return `<tr onclick="openProfile('${r.funder.replace(/'/g,"\\'")}')">
+      <td style="font-weight:500">${r.funder}</td>
+      <td><span class="badge ${tc}">${r.type||'—'}</span></td>
+      <td style="font-size:12px;color:var(--text2)">${r.contact||'—'}</td>
+      <td style="font-size:12px;color:var(--text2)">${r.email||'—'}</td>
+      <td style="font-size:12px;color:var(--text2)">${r.size||'—'}</td>
+      <td style="font-size:12px;color:var(--text2)">${r.cycle||'—'}</td>
+      <td style="font-size:12px;color:var(--text2)">${r.owner||'—'}</td>
+      <td style="font-size:12px;color:var(--text2);max-width:200px">${pipelineCount>0?`<span style="color:#185fa5;font-weight:500">${pipelineCount} in pipeline</span> · `:''} ${r.notes||''}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('profilesTable').innerHTML=`<table>
+    <thead><tr><th>Funder</th><th>Type</th><th>Contact</th><th>Email / Phone</th><th>Grant Size</th><th>Cycle</th><th>Owner</th><th>Notes</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+// ── Profile drawer ─────────────────────────────────────────────────────────
+function openProfile(funderName){
+  const prof=profiles.find(p=>p.funder===funderName||funderName.includes(p.funder)||p.funder.includes(funderName.split('–')[0].trim()));
+  const pipe=pipeline.filter(p=>p.funder===funderName||funderName.includes(p.funder)||p.funder.includes(funderName.split('–')[0].trim()));
+  const rep=reporting.filter(r=>r.funder===funderName||funderName.includes(r.funder)||r.funder.includes(funderName.split('–')[0].trim()));
+  if(!prof&&pipe.length===0){return;}
+  const drawer=document.getElementById('profile-drawer');
+  const content=document.getElementById('drawer-content');
+  const name=prof?prof.funder:funderName;
+  let html=`<h2 style="font-size:17px;font-weight:500;color:var(--text);margin-bottom:4px;padding-right:30px">${name}</h2>`;
+  if(prof){
+    html+=`<div style="margin-bottom:16px"><span class="badge ${TYPE_CLASS(prof.type)}">${prof.type||''}</span></div>`;
+    const fields=[['Contact',prof.contact],['Email / Phone',prof.email],['Typical Grant Size',prof.size],['Application Cycle',prof.cycle],['Relationship Owner',prof.owner]];
+    fields.filter(f=>f[1]).forEach(([l,v])=>{
+      html+=`<div class="profile-field"><div class="profile-label">${l}</div><div class="profile-value">${v}</div></div>`;
+    });
+    if(prof.notes) html+=`<div class="profile-field"><div class="profile-label">Notes</div><div class="profile-value" style="color:var(--text2)">${prof.notes}</div></div>`;
+  }
+  if(pipe.length){
+    html+=`<div style="border-top:0.5px solid var(--border);margin:16px 0;padding-top:16px"><div class="profile-label" style="margin-bottom:8px">Pipeline (${pipe.length})</div>`;
+    pipe.forEach(p=>{
+      const sc=STAGE_COLORS[p.stage]||{cls:'s-other'};
+      html+=`<div style="margin-bottom:8px;padding:8px;background:var(--bg2);border-radius:6px">
+        <div style="font-size:12px;font-weight:500">${fmt(p.ask)} <span class="badge ${sc.cls}" style="font-size:10px">${p.stage}</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px">${p.priority||''}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+  if(rep.length){
+    html+=`<div style="border-top:0.5px solid var(--border);margin:16px 0;padding-top:16px"><div class="profile-label" style="margin-bottom:8px">Reports (${rep.length})</div>`;
+    rep.forEach(r=>{
+      const rc=REP_STATUS_CLASS[r.status]||'r-upcoming';
+      html+=`<div style="margin-bottom:8px;padding:8px;background:var(--bg2);border-radius:6px">
+        <div style="font-size:12px;font-weight:500">${r.type} <span class="badge ${rc}" style="font-size:10px">${r.status}</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px">${r.dueDate?r.dueDate.toISOString().slice(0,10):''} ${r.lead?'· '+r.lead:''}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+  content.innerHTML=html;
+  drawer.classList.add('open');
+}
+function closeDrawer(){document.getElementById('profile-drawer').classList.remove('open');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer();});
+
+// ── Embedded fallback data ─────────────────────────────────────────────────
+const PIPELINE_DATA=[
+  {id:"001",funder:"CIHR – STEPS Team Grant",type:"Research Grant (Tri-council)",priority:"Priority 1 – CBSS Sector",stage:"4. Submitted",ask:750000,prob:0.75,weighted:562500,deadline:new Date('2026-06-30'),restricted:"Yes",notes:"Decision expected June 2026. Co-led with Dr. Sinha and Tamblyn-Watts."},
+  {id:"002",funder:"Global Affairs Canada – Ukraine Extension",type:"Government – Federal",priority:"Priority 2 – Global Work",stage:"3. Application/Proposal",ask:250000,prob:0.50,weighted:125000,deadline:new Date('2026-03-31'),restricted:"Yes",notes:"Pursuing project extension. Proposal in final review."},
+  {id:"003",funder:"Accessibility Standards Canada",type:"Government – Federal",priority:"Priority 1 – CBSS Sector",stage:"5. Active/Awarded",ask:120000,prob:1.00,weighted:120000,deadline:null,restricted:"Yes",notes:"Active project. Final report due March 2026."},
+  {id:"004",funder:"CABHI – AI and Aging in Place",type:"Foundation/Philanthropy",priority:"Priority 5 – Operations & People",stage:"2. Cultivation",ask:100000,prob:0.25,weighted:25000,deadline:new Date('2026-09-30'),restricted:"No",notes:"Early conversations via PairingCare/CABHI."},
+  {id:"005",funder:"WAGE – Economic Security",type:"Government – Federal",priority:"Priority 1 – CBSS Sector",stage:"5. Active/Awarded",ask:85000,prob:1.00,weighted:85000,deadline:null,restricted:"Yes",notes:"Active until June 2027."},
+];
+const REPORTING_DATA=[
+  {id:"001",funder:"Accessibility Standards Canada",project:"Airport Dementia Accessibility",type:"Final Report",dueDate:new Date('2026-03-31'),status:"Due",lead:"Dan",notes:"Final deliverables and financial report due March 31, 2026."},
+  {id:"002",funder:"CIHR – STEPS Team Grant",project:"National CBSS Coordination",type:"Annual Progress Report",dueDate:new Date('2027-06-30'),status:"Upcoming",lead:"Raza",notes:"First annual report due after grant activation."},
+  {id:"003",funder:"WAGE",project:"Economic Security for Low-Income Women",type:"Interim Report",dueDate:new Date('2026-06-30'),status:"Upcoming",lead:"Rose",notes:"Interim narrative and financial report required."},
+];
+const PROFILES_DATA=[
+  {id:"001",funder:"CIHR",type:"Research Grant (Tri-council)",contact:"Program Officer",email:"cihr.ca / 1-888-603-4178",size:"$100K–$3M",cycle:"Annual (various)",owner:"Raza",notes:"STEPS grant submitted. Tri-council academic partnership required. Decision June 2026."},
+  {id:"002",funder:"Global Affairs Canada",type:"Government – Federal",contact:"Program Officer – Humanitarian",email:"gac.gc.ca",size:"$250K–$5M",cycle:"Rolling / Calls for proposals",owner:"Safiya",notes:"Ukraine project active. Exploring Connected Communities multi-lateral proposal."},
+  {id:"003",funder:"WAGE",type:"Government – Federal",contact:"Program Officer",email:"women-femmes.gc.ca",size:"$50K–$500K",cycle:"Annual",owner:"Rose",notes:"Active WAGE project on economic security for low-income older women. Ongoing until June 2027."},
+  {id:"004",funder:"Accessibility Standards Canada",type:"Government – Federal",contact:"Program Officer",email:"accessible.canada.ca",size:"$100K–$500K",cycle:"Annual",owner:"Dan",notes:"Airport accessibility project active. Explore renewal for Phase 2 post-March 2026."},
+  {id:"005",funder:"CABHI",type:"Foundation/Philanthropy",contact:"Director of Partnerships",email:"cabhi.com",size:"$50K–$250K",cycle:"Rolling",owner:"Raza",notes:"Exploring AI and aging-in-place anchor. Connected to PairingCare. Early cultivation stage."},
+];
+
+if(getSheetId()){document.getElementById('setup-banner').style.display='none';loadAllData();}
+else{loadFallback();}
+</script>
+</body>
+</html>
